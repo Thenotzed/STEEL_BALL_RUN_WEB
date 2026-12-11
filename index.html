@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>STEEL BALL RUN — 50-Rider Transcontinental Race</title>
+  <link rel="stylesheet" href="/src/styles/main.css">
+</head>
+<body>
+  <main id="game-root">
+    <canvas id="race-canvas" aria-label="3D Steel Ball Run race viewport"></canvas>
+
+    <!-- Manga Visual FX Layer (Speedlines, Time Stop, Cut-ins, Onomatopoeia) -->
+    <div id="manga-fx-layer" aria-hidden="true">
+      <div id="speedlines-overlay"></div>
+      <div id="timestop-overlay"></div>
+      <div id="onomatopoeia-container"></div>
+      <div id="cutin-banner" class="cutin-banner" hidden>
+        <span id="cutin-kicker" class="cutin-kicker"></span>
+        <strong id="cutin-title" class="cutin-title"></strong>
+        <span id="cutin-subtitle" class="cutin-subtitle"></span>
+      </div>
+    </div>
+
+    <!-- Title, Mode Selection & 8-Rider Cast Screen -->
+    <section id="title-screen" aria-labelledby="game-heading">
+      <header class="title-header">
+        <div class="title-badge-row">
+          <span class="era-badge">SEPTEMBER 25, 1890 • SAN DIEGO TO NEW YORK</span>
+          <button type="button" id="title-audio-btn" class="audio-toggle-btn" aria-pressed="false">
+            Sound: On
+          </button>
+        </div>
+        <h1 id="game-heading" class="sbr-logo">STEEL BALL RUN</h1>
+        <p class="title-tagline">
+          50 Riders. 6,000 Kilometers. Awaken your Stand across 4 Acts and claim the <strong>$50,000,000</strong> Grand Prize.
+        </p>
+
+        <div class="mode-bar" role="group" aria-label="Race Mode">
+          <button type="button" class="mode-btn is-selected" data-mode="championship" aria-pressed="true">
+            <span class="mode-title">9-Stage Championship</span>
+            <span class="mode-desc">Official SBR points across all 9 manga stages. Keep Stand Acts &amp; relics between heats.</span>
+          </button>
+          <button type="button" class="mode-btn" data-mode="marathon" aria-pressed="false">
+            <span class="mode-title">Cross-Country Marathon</span>
+            <span class="mode-desc">All 9 North American biomes in one seamless sprint from Pacific surf to Trinity Church.</span>
+          </button>
+        </div>
+
+        <div class="launch-bar">
+          <div id="selected-rider-summary" class="selected-summary"></div>
+          <button type="button" id="start-race-btn" class="primary-cta">
+            RIDE OUT (50 RACERS)
+          </button>
+        </div>
+      </header>
+
+      <section aria-labelledby="roster-heading" class="roster-section">
+        <h2 id="roster-heading" class="section-heading">Select Your Rider &amp; Stand Path</h2>
+        <div id="character-grid" class="character-grid"></div>
+      </section>
+
+      <footer class="controls-legend">
+        <span><kbd>A</kbd>/<kbd>D</kbd> Steer</span>
+        <span><kbd>W</kbd> or <kbd>Space</kbd> Spur Gallop</span>
+        <span><kbd>S</kbd> Rein Back</span>
+        <span><kbd>E</kbd> / Click Primary Stand</span>
+        <span><kbd>Q</kbd> / Right-Click Evolved Ultimate</span>
+        <span><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> Draft Pick</span>
+      </footer>
+    </section>
+
+    <!-- Live Race HUD -->
+    <section id="race-hud" aria-label="Race Telemetry" hidden>
+      <header class="hud-top">
+        <div class="hud-rank-panel">
+          <span class="hud-label">RANK</span>
+          <strong id="hud-rank" class="hud-rank-value">1<small>/50</small></strong>
+          <span id="hud-gap" class="hud-gap">LEADER</span>
+        </div>
+
+        <div class="hud-route-panel">
+          <div class="hud-stage-row">
+            <span id="hud-stage-name" class="hud-stage-name">Stage 1: San Diego Beach</span>
+            <span id="hud-distance" class="hud-distance">0.0 / 15.0 km</span>
+          </div>
+          <div id="hud-minimap" class="hud-minimap" aria-label="50-racer route progress">
+            <div id="hud-stage-ticks" class="hud-stage-ticks"></div>
+            <div id="hud-peloton-dots" class="hud-peloton-dots"></div>
+          </div>
+        </div>
+
+        <div class="hud-top-actions">
+          <div class="hud-speed-box">
+            <strong id="hud-speed">0</strong>
+            <span>KM/H</span>
+          </div>
+          <button type="button" id="hud-audio-btn" class="audio-toggle-btn" aria-pressed="false">
+            Sound: On
+          </button>
+          <button type="button" id="hud-quit-btn" class="quit-btn">Menu</button>
+        </div>
+      </header>
+
+      <div id="hud-status-pills" class="hud-status-pills" aria-live="polite"></div>
+
+      <aside id="hud-event-feed" class="hud-event-feed" aria-live="polite" aria-label="Race Events"></aside>
+
+      <footer class="hud-bottom">
+        <div class="hud-rider-card">
+          <div class="hud-stand-header">
+            <span id="hud-rider-name" class="hud-rider-name">Johnny Joestar</span>
+            <span id="hud-stand-badge" class="hud-stand-badge">Tusk Act 1</span>
+          </div>
+
+          <div class="meter-group">
+            <label for="stamina-meter" class="meter-label">
+              <span>HORSE STAMINA</span>
+              <span id="stamina-text">100%</span>
+            </label>
+            <div id="stamina-meter" class="meter-track stamina-track">
+              <div class="meter-fill"></div>
+            </div>
+          </div>
+
+          <div class="meter-group">
+            <label for="xp-meter" class="meter-label">
+              <span>AWAKENING / CORPSE RESONANCE</span>
+              <span id="xp-text">Tier 1</span>
+            </label>
+            <div id="xp-meter" class="meter-track xp-track">
+              <div class="meter-fill"></div>
+            </div>
+          </div>
+
+          <div id="hud-relics-row" class="hud-relics-row"></div>
+        </div>
+
+        <div class="hud-abilities">
+          <button type="button" id="btn-primary-ability" class="ability-btn">
+            <span class="ability-key">E</span>
+            <span id="primary-ability-name" class="ability-name">Nail Bullet</span>
+            <span id="primary-ability-cd" class="ability-cd">READY</span>
+          </button>
+          <button type="button" id="btn-ultimate-ability" class="ability-btn ability-ult" disabled>
+            <span class="ability-key">Q</span>
+            <span id="ultimate-ability-name" class="ability-name">Locked (Act 3+)</span>
+            <span id="ultimate-ability-cd" class="ability-cd">LOCKED</span>
+          </button>
+        </div>
+      </footer>
+
+      <!-- Touch Controls for Mobile / Tablet -->
+      <div class="touch-controls" aria-label="Touch Racing Controls">
+        <div class="touch-steer-pad">
+          <button type="button" id="touch-left" class="touch-btn" aria-label="Steer Left">&#9664;</button>
+          <button type="button" id="touch-right" class="touch-btn" aria-label="Steer Right">&#9654;</button>
+        </div>
+        <button type="button" id="touch-spur" class="touch-btn touch-spur">SPUR</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Native Modal: Mid-Race Devil's Palm / Saint's Corpse Upgrade Draft -->
+  <dialog id="upgrade-dialog" aria-labelledby="upgrade-title" closedby="none">
+    <header class="dialog-header">
+      <span id="upgrade-source-badge" class="dialog-kicker">DEVIL'S PALM ANOMALY</span>
+      <h1 id="upgrade-title">Awaken Your Power</h1>
+      <p id="upgrade-subtitle">Choose 1 of 3 evolutions, Saint's Corpse relics, or mount upgrades (Keys 1 / 2 / 3).</p>
+    </header>
+    <form method="dialog" id="upgrade-cards-form" class="upgrade-card-grid"></form>
+  </dialog>
+
+  <!-- Native Modal: Stage / Marathon Results & Championship Standings -->
+  <dialog id="results-dialog" aria-labelledby="results-title">
+    <header class="dialog-header">
+      <span id="results-kicker" class="dialog-kicker">OFFICIAL RACE RESULTS</span>
+      <h1 id="results-title">Stage Standings</h1>
+      <p id="results-subtitle"></p>
+    </header>
+    <div id="results-body" class="results-body"></div>
+    <form method="dialog" class="dialog-actions">
+      <button type="submit" value="menu" class="secondary-btn">Return to Roster</button>
+      <button type="submit" value="next" id="results-next-btn" class="primary-cta" autofocus>Continue to Stage 2</button>
+    </form>
+  </dialog>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
