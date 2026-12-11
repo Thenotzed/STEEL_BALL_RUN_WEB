@@ -215,11 +215,21 @@ namespace SteelBallRun.Track
 
         public static Material CreateUrpMaterial(Color color)
         {
+            var toonShader = Shader.Find("SBR/ToonLit");
+            if (toonShader != null)
+            {
+                var toonMat = new Material(toonShader);
+                toonMat.SetColor("_BaseColor", color);
+                toonMat.enableInstancing = true;
+                return toonMat;
+            }
+
             var baseMat = GraphicsSettings.currentRenderPipeline != null
                 ? GraphicsSettings.currentRenderPipeline.defaultMaterial
                 : null;
             var mat = baseMat != null ? new Material(baseMat) : new Material(Shader.Find("Universal Render Pipeline/Lit"));
             mat.color = color;
+            mat.enableInstancing = true;
             return mat;
         }
     }

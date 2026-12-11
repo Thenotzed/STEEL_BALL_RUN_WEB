@@ -12,6 +12,10 @@ namespace SteelBallRun.Gameplay
         public SBRTrackSpline track;
         public Camera chaseCamera;
 
+        [Header("Drop-In Custom 3D Horse Prefab (Optional)")]
+        [Tooltip("Assign any rigged 3D Horse FBX/Prefab with an Animator (Speed, IsGalloping, Turn) to replace the procedural articulated horse rig.")]
+        public GameObject customHorsePrefab;
+
         public List<SBRRacerController> Racers { get; } = new List<SBRRacerController>();
         public SBRRacerController PlayerRacer { get; private set; }
         public int CurrentStageIndex { get; private set; }
@@ -58,13 +62,13 @@ namespace SteelBallRun.Gameplay
             int idx = 0;
 
             // 1. Player
-            PlayerRacer = CreateRacer(idx++, selected.id, selected.riderName, selected.mountName, true, selected, selected.horseCoat, selected.primaryColor, selected.auraColor);
+            PlayerRacer = CreateRacer(idx++, selected.id, selected.riderName, selected.mountName, true, selected, selected.horseCoat, selected.primaryColor, selected.secondaryColor, selected.auraColor);
 
             // 2. Remaining 7 Iconic Stand Rivals
             foreach (var rival in SBRCatalog.PlayableRiders)
             {
                 if (rival.id == selected.id) continue;
-                CreateRacer(idx++, rival.id, rival.riderName, rival.mountName, false, rival, rival.horseCoat, rival.primaryColor, rival.auraColor);
+                CreateRacer(idx++, rival.id, rival.riderName, rival.mountName, false, rival, rival.horseCoat, rival.primaryColor, rival.secondaryColor, rival.auraColor);
             }
 
             // 3. 42 Canonical Manga AI Bots -> Total 50!
@@ -72,11 +76,11 @@ namespace SteelBallRun.Gameplay
             {
                 Color coat = Color.HSVToRGB((i * 0.13f) % 0.14f + 0.04f, 0.45f, 0.35f + (i % 4) * 0.15f);
                 Color primary = Color.HSVToRGB((i * 0.19f) % 1f, 0.65f, 0.78f);
-                CreateRacer(idx++, $"bot_{i}", SBRCatalog.CanonicalBotNames[i], "Mustang", false, null, coat, primary, primary);
+                CreateRacer(idx++, $"bot_{i}", SBRCatalog.CanonicalBotNames[i], "Mustang", false, null, coat, primary, new Color(0.95f, 0.90f, 0.78f), primary);
             }
         }
 
-        private SBRRacerController CreateRacer(int index, string id, string displayName, string mountName, bool isPlayer, RiderProfile profile, Color coat, Color primary, Color aura)
+        private SBRRacerController CreateRacer(int index, string id, string displayName, string mountName, bool isPlayer, RiderProfile profile, Color coat, Color primary, Color secondary, Color aura)
         {
             var go = new GameObject($"Racer_{index:00}_{displayName}");
             go.transform.SetParent(_racersRoot.transform, false);
@@ -87,7 +91,8 @@ namespace SteelBallRun.Gameplay
             float startS = Mathf.Max(2f, 34f - row * 3.4f);
             float startLat = (col - 2) * 3.6f;
 
-            ctrl.Initialize(index, id, displayName, mountName, isPlayer, profile, coat, primary, aura, startS, startLat);
+            ctrl.Initialize(index, id, displayName, mountName, isPlayer, profile, coat, primary, secondary, aura, startS, startLat, customHorsePrefab);
+            if (track.ActiveStage != null) ctrl.SetBiomeDustColor(track.ActiveStage.roadColor);
             ctrl.UpdateVisualTransform(0f, track);
             Racers.Add(ctrl);
             _sorted.Add(ctrl);
@@ -183,6 +188,12 @@ namespace SteelBallRun.Gameplay
             caster.PrimaryCooldown = 4.2f;
             caster.BoostTimer = Mathf.Max(caster.BoostTimer, 2.0f);
             caster.BoostStrength = Mathf.Max(caster.BoostStrength, 0.22f);
+            caster.NotifyCastAbility();
+
+            if (caster.PlayableProfile.id == "diego" && caster.Tier >= 2)
+            {
+                caster.RaptorTimer = 4.5f;
+            }
 
             // Disrupt nearest rival ahead
             for (int i = 0; i < Racers.Count; i++)

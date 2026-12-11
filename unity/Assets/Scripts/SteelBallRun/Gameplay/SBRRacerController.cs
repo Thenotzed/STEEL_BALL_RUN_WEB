@@ -1,5 +1,6 @@
 using SteelBallRun.Data;
 using SteelBallRun.Track;
+using SteelBallRun.Visuals;
 using UnityEngine;
 
 namespace SteelBallRun.Gameplay
@@ -8,8 +9,7 @@ namespace SteelBallRun.Gameplay
     {
         [Header("Drop-In 3D Horse / Character Rig Hooks")]
         public Animator mountAnimator;
-        public Transform visualRoot;
-        public Transform standSpiritPivot;
+        public SBRHorseRig proceduralRig;
 
         public int Index { get; private set; }
         public string RacerId { get; private set; }
@@ -46,13 +46,25 @@ namespace SteelBallRun.Gameplay
         public float BoostStrength;
         public float SlowTimer;
         public float InvulnTimer;
+        public float RaptorTimer;
 
-        private float _gallopPhase;
         private float _aiTargetLateral;
         private float _aiDecisionTimer;
-        private Transform[] _legs;
 
-        public void Initialize(int index, string id, string displayName, string mountName, bool isPlayer, RiderProfile profile, Color coat, Color primary, Color aura, float startS, float startLat)
+        public void Initialize(
+            int index,
+            string id,
+            string displayName,
+            string mountName,
+            bool isPlayer,
+            RiderProfile profile,
+            Color coat,
+            Color primary,
+            Color secondary,
+            Color aura,
+            float startS,
+            float startLat,
+            GameObject customHorsePrefab = null)
         {
             Index = index;
             RacerId = id;
@@ -74,59 +86,29 @@ namespace SteelBallRun.Gameplay
             _aiDecisionTimer = 0.35f + (index % 6) * 0.15f;
             Rank = index + 1;
 
-            BuildPlaceholderHorseRig(coat, primary, aura);
-        }
-
-        private void BuildPlaceholderHorseRig(Color coat, Color primary, Color aura)
-        {
-            visualRoot = new GameObject("VisualRoot").transform;
-            visualRoot.SetParent(transform, false);
-
-            var coatMat = SBRTrackSpline.CreateUrpMaterial(coat);
-            var riderMat = SBRTrackSpline.CreateUrpMaterial(primary);
-            var auraMat = SBRTrackSpline.CreateUrpMaterial(aura);
-
-            if (RunsOnFoot)
+            if (customHorsePrefab != null && !RunsOnFoot)
             {
-                var body = CreatePart("RunnerTorso", PrimitiveType.Capsule, new Vector3(0f, 1.25f, 0f), new Vector3(0.6f, 0.85f, 0.6f), riderMat);
-                _legs = new[]
-                {
-                    CreatePart("LegL", PrimitiveType.Cube, new Vector3(-0.18f, 0.45f, 0f), new Vector3(0.22f, 0.9f, 0.22f), coatMat),
-                    CreatePart("LegR", PrimitiveType.Cube, new Vector3(0.18f, 0.45f, 0f), new Vector3(0.22f, 0.9f, 0.22f), coatMat)
-                };
-                _ = body;
+                var inst = Instantiate(customHorsePrefab, transform);
+                inst.transform.localPosition = Vector3.zero;
+                inst.transform.localRotation = Quaternion.identity;
+                mountAnimator = inst.GetComponentInChildren<Animator>();
             }
             else
             {
-                CreatePart("HorseBody", PrimitiveType.Cube, new Vector3(0f, 1.35f, 0f), new Vector3(0.95f, 0.85f, 2.2f), coatMat);
-                CreatePart("HorseHead", PrimitiveType.Cube, new Vector3(0f, 2.0f, 1.15f), new Vector3(0.42f, 0.55f, 0.85f), coatMat);
-                CreatePart("RiderTorso", PrimitiveType.Capsule, new Vector3(0f, 2.25f, -0.05f), new Vector3(0.55f, 0.65f, 0.55f), riderMat);
-
-                _legs = new[]
-                {
-                    CreatePart("LegFL", PrimitiveType.Cube, new Vector3(-0.32f, 0.55f, 0.78f), new Vector3(0.22f, 1.0f, 0.22f), coatMat),
-                    CreatePart("LegFR", PrimitiveType.Cube, new Vector3(0.32f, 0.55f, 0.78f), new Vector3(0.22f, 1.0f, 0.22f), coatMat),
-                    CreatePart("LegBL", PrimitiveType.Cube, new Vector3(-0.32f, 0.55f, -0.78f), new Vector3(0.22f, 1.0f, 0.22f), coatMat),
-                    CreatePart("LegBR", PrimitiveType.Cube, new Vector3(0.32f, 0.55f, -0.78f), new Vector3(0.22f, 1.0f, 0.22f), coatMat)
-                };
-            }
-
-            if (IsPlayer || PlayableProfile != null)
-            {
-                standSpiritPivot = CreatePart("StandSpirit", PrimitiveType.Sphere, new Vector3(1.1f, 2.6f, -0.2f), Vector3.one * 0.65f, auraMat);
+                proceduralRig = gameObject.AddComponent<SBRHorseRig>();
+                proceduralRig.Build(RunsOnFoot, profile, coat, primary, secondary, aura, isPlayer || profile != null);
             }
         }
 
-        private Transform CreatePart(string partName, PrimitiveType prim, Vector3 localPos, Vector3 scale, Material mat)
+        public void NotifyCastAbility()
         {
-            var go = GameObject.CreatePrimitive(prim);
-            go.name = partName;
-            go.transform.SetParent(visualRoot, false);
-            go.transform.localPosition = localPos;
-            go.transform.localScale = scale;
-            go.GetComponent<Renderer>().sharedMaterial = mat;
-            Destroy(go.GetComponent<Collider>());
-            return go.transform;
+            if (proceduralRig != null) proceduralRig.TriggerCastPose();
+            if (mountAnimator != null) mountAnimator.SetTrigger("CastStand");
+        }
+
+        public void SetBiomeDustColor(Color roadColor)
+        {
+            if (proceduralRig != null) proceduralRig.SetDustColor(roadColor);
         }
 
         public void StepSimulation(float dt, SBRTrackSpline track, float steer, bool spur, bool rein, bool timeStoppedForOthers, float playerS)
@@ -138,6 +120,7 @@ namespace SteelBallRun.Gameplay
             BoostTimer = Mathf.Max(0f, BoostTimer - dt);
             SlowTimer = Mathf.Max(0f, SlowTimer - dt);
             InvulnTimer = Mathf.Max(0f, InvulnTimer - dt);
+            RaptorTimer = Mathf.Max(0f, RaptorTimer - dt);
 
             if (timeStoppedForOthers)
             {
@@ -231,30 +214,15 @@ namespace SteelBallRun.Gameplay
             transform.position = worldPos;
             transform.rotation = Quaternion.LookRotation(fwd, Vector3.up) * Quaternion.Euler(0f, 0f, -LateralVel * 0.7f);
 
-            _gallopPhase += Mathf.Max(4f, Speed * 0.45f) * dt;
-
-            // Drive drop-in custom horse Animator if assigned!
             if (mountAnimator != null)
             {
                 mountAnimator.SetFloat("Speed", Speed);
                 mountAnimator.SetBool("IsGalloping", Speed > 18f);
                 mountAnimator.SetFloat("Turn", LateralVel * 0.1f);
             }
-            else if (_legs != null)
+            else if (proceduralRig != null)
             {
-                float swing = Mathf.Sin(_gallopPhase) * 32f * Mathf.Clamp01(Speed / 30f);
-                for (int i = 0; i < _legs.Length; i++)
-                {
-                    float dir = (i % 2 == 0) ? 1f : -1f;
-                    _legs[i].localRotation = Quaternion.Euler(swing * dir, 0f, 0f);
-                }
-            }
-
-            if (standSpiritPivot != null)
-            {
-                float scale = 0.45f + Tier * 0.25f;
-                standSpiritPivot.localScale = Vector3.one * scale;
-                standSpiritPivot.localPosition = new Vector3(1.1f, 2.5f + Mathf.Sin(Time.time * 4f + Index) * 0.22f, -0.2f);
+                proceduralRig.Animate(dt, Speed, LateralVel, Tier, RaptorTimer > 0f);
             }
         }
     }
